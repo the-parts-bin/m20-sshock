@@ -15,6 +15,10 @@
 // Mouse: the hardware's running sums of motion (one per port), buttons
 // from the last report. The pointer moves over the screen in its pixels
 // (MouseX/Y); mouselook reads the motion as relative velocities.
+//
+// A keyboard and mouse on the computer, over the UART (uart_rx.h), count
+// as a third USB port's. Their reports are queued in the audio interrupt
+// with their times, so double clicks work as a USB mouse's do.
 #include <stdint.h>
 #include <string.h>
 
@@ -23,9 +27,8 @@
 #include "mouse.h"
 #include "SDL.h"
 #include "m9b_map.h"
-
-#define UART_DATA     (*(volatile uint32_t*)M9B_UART)
-#define UART_RX_VALID (1u << 8)
+#include "m9b_hw.h"    // CLOCK_CNT, CLOCK_HZ
+#include "uart_rx.h"   // ../../core/firmware
 
 extern uint32_t TickCount(void);
 extern void m9b_screenshot(void);    // m9b_shock.c
@@ -222,9 +225,8 @@ static int hid_of_char(unsigned char c, int *shift) {
 static void poll_uart(void) {
     uint32_t now = SDL_GetTicks();
     if (esc_state && now - esc_time > 30u) { esc_state = 0; uart_key(HID_ESCAPE, 0); }
-    for (;;) {
-        uint32_t d = UART_DATA;
-        if (!(d & UART_RX_VALID)) break;
+    uart_rx_poll();
+    for (int d; (d = uart_rx_char()) >= 0;) {
         unsigned char c = (unsigned char)d;
         if (esc_state == 1) {
             esc_state = c == '[' ? 2u : 0u;
@@ -395,7 +397,7 @@ static struct {
     uint32_t type, count;
     uint8_t keys[4], mods, buttons;
     uint32_t pos;
-} usb[2];
+} usb[3];   // [2]: the computer's keyboard and mouse
 
 static int key_in(uint8_t k, const uint8_t *keys) {
     for (int i = 0; i < 4; i++)
@@ -424,6 +426,24 @@ void m9b_mouse_sample(void) {   // from the audio interrupt
             bq_time[bq_w % BQ] = TickCount();
             bq_w++;
         }
+    }
+}
+
+static void remote_poll(void) {   // (after poll_uart)
+    uart_report_t r;
+    while (uart_rx_report(&r)) {
+        if (r.kbd) {
+            usb_keys_changed(usb[2].keys, usb[2].mods, r.keys, r.mods);
+            memcpy(usb[2].keys, r.keys, 4);
+            usb[2].mods = r.mods;
+            continue;
+        }
+        if (r.dx || r.dy) mouse_motion(r.dx, r.dy);
+        // (TickCount: 280 a second)
+        uint32_t now = CLOCK_CNT, when = TickCount() - (now - r.time) / (CLOCK_HZ / 280u);
+        for (int i = 0; i < 3; i++)
+            if (((r.buttons ^ usb[2].buttons) >> i) & 1u) mouse_button_at(i, (r.buttons >> i) & 1, when);
+        usb[2].buttons = r.buttons;
     }
 }
 
@@ -478,7 +498,8 @@ static void usb_poll(void) {
 
 void pump_events(void) {
     poll_uart();
-    usb_poll();
+    usb_poll();      // (sets m9b_input_time, first: the reports until then are in remote_poll's queue)
+    remote_poll();
     m9b_sound_poll();
 }
 

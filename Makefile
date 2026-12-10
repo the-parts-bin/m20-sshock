@@ -108,7 +108,7 @@ GAME_SRC := $(GAME:%=$(S)/GameSrc/%.c) $(MAC:%=$(S)/MacSrc/%.c)
 PORT_SRC := $(filter-out port/m9b_posix.c,$(wildcard port/*.c))
 C_SRC    := $(GAME_SRC) $(LIB_C:%=$(L)/%.c) $(PORT_SRC) port/m9b_posix.c \
             $(CORE_RT)/syscalls.c $(CORE_RT)/string.c $(CORE_RT)/trap.c $(CORE_RT)/shot.c \
-            $(CORE_FW)/sd.c $(CORE_FW)/diskio.c $(CORE_FW)/flashdisk.c $(CORE_FW)/fatfs/ff.c $(CORE_FW)/fatfs/ffunicode.c
+            $(CORE_FW)/uart_rx.c $(CORE_FW)/sd.c $(CORE_FW)/diskio.c $(CORE_FW)/flashdisk.c $(CORE_FW)/fatfs/ff.c $(CORE_FW)/fatfs/ffunicode.c
 CXX_SRC  := $(LIB_CXX:%=$(L)/%)
 ASM_SRC  := $(CORE_RT)/trap_entry.S
 
@@ -173,7 +173,7 @@ HOST_EMU :=
 endif
 BOARD_ELF := build/sshock.elf
 M20_HEAP ?= $(if $(wildcard $(BOARD_ELF)),$(shell printf '0x%x' $$(( 0xFE0000 - 0x$$($(CROSS)nm $(BOARD_ELF) | awk '$$3 == "__heap_start" { print $$1 }') ))),0x4EE280)
-HOST_C_SRC := $(GAME_SRC) $(LIB_C:%=$(L)/%.c) $(PORT_SRC) $(HOST_EMU) tools/host/host.c
+HOST_C_SRC := $(GAME_SRC) $(LIB_C:%=$(L)/%.c) $(PORT_SRC) $(HOST_EMU) $(CORE_FW)/uart_rx.c tools/host/host.c
 hobj = $(HB)/$(subst ../,_/,$(basename $(1))).o
 HOST_OBJ := $(foreach f,$(HOST_C_SRC) $(CXX_SRC),$(call hobj,$(f)))
 # The window (M20_WINDOW=1: tools/host/window.c) when the 32-bit SDL2 is

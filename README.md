@@ -111,7 +111,8 @@ Start it from the boot screen's browser (`SSHOCK.BIN` on the card), or with
 `../core/tools/run.py build/sshock.bin`. On the first start (no
 `SSHOCK/prefs.txt` yet) the intro plays; Esc skips it.
 
-**Input:** USB keyboards and mice on either USB port, with the game's
+**Input:** USB keyboards and mice on either USB port, or the computer's
+over the serial port (`../core/README.md`), with the game's
 controls (Shockolate's defaults: mouse and WASD; `?` lists the keys);
 the terminal's keys work too (arrows, Enter, Esc, Tab, Backspace,
 printable characters), which is enough for the menus (Down, Enter: New

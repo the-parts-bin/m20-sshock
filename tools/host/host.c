@@ -1090,6 +1090,10 @@ int __wrap_main(int argc, char **argv) {
     return __real_main(1, argv);
 }
 
+// The UART's received bytes (../../core/firmware/uart_rx.c): none here, the
+// script and the window go to the USB registers
+uint32_t m20_host_uart_rx(void) { return 0; }
+
 // The board's UART screenshots (../../core/runtime/shot.c): none here (the
 // script's "shot" saves the picture)
 void m20_screenshot(uint32_t w, uint32_t h, const uint16_t *pal565, const uint8_t *pixels, uint32_t stride) {
